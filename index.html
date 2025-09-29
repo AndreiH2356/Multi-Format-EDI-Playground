@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dual-Format EDI Playground</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔄 Multi-Format EDI Playground</h1>
+            <p class="subtitle">Convert between EDIFACT, ANSI X12, XML and JSON formats • Educational Tool for EDI Learning , Mapping and Validation</p>
+        </header>
+
+        <div class="controls">
+            <div class="format-selector">
+                <label>
+                    <input type="radio" name="sourceFormat" value="edifact" checked>
+                    <span class="radio-label">EDIFACT → X12</span>
+                </label>
+                <label>
+                    <input type="radio" name="sourceFormat" value="x12">
+                    <span class="radio-label">X12 → EDIFACT</span>
+                </label>
+                <label>
+                    <input type="radio" name="sourceFormat" value="edi-json">
+                    <span class="radio-label">EDI → JSON</span>
+                </label>
+                <label>
+                    <input type="radio" name="sourceFormat" value="edi-xml">
+                    <span class="radio-label">EDI → XML</span>
+                </label>
+                <label>
+                    <input type="radio" name="sourceFormat" value="json-edi">
+                    <span class="radio-label">JSON → EDI</span>
+                </label>
+                <label>
+                    <input type="radio" name="sourceFormat" value="xml-edi">
+                    <span class="radio-label">XML → EDI</span>
+                </label>
+                <label>
+                    <input type="radio" name="sourceFormat" value="validate">
+                    <span class="radio-label">🔍 Validate EDI</span>
+                </label>
+                <label>
+                    <input type="radio" name="sourceFormat" value="mapper">
+                    <span class="radio-label">🗺️ Field Mapper</span>
+                </label>
+            </div>
+            
+            <div class="action-buttons">
+                <button id="convertBtn" class="btn btn-primary">🔄 Convert</button>
+                <button id="clearBtn" class="btn btn-secondary">🗑️ Clear</button>
+                <button id="loadSampleBtn" class="btn btn-secondary">📄 Load Sample</button>
+                <button id="downloadBtn" class="btn btn-secondary" style="display: none;">💾 Download</button>
+            </div>
+        </div>
+
+        <div class="validation-settings" id="validationSettings" style="display: none;">
+            <div class="settings-panel">
+                <h3>🔧 Validation Settings</h3>
+                <div class="settings-grid">
+                    <div class="setting-group">
+                        <label for="ediVersion">EDI Version:</label>
+                        <select id="ediVersion">
+                            <option value="auto">Auto-detect</option>
+                            <optgroup label="EDIFACT">
+                                <option value="d96a">D.96A</option>
+                                <option value="d01b">D.01B</option>
+                                <option value="d03b">D.03B</option>
+                                <option value="d07a">D.07A</option>
+                            </optgroup>
+                            <optgroup label="ANSI X12">
+                                <option value="4010">4010</option>
+                                <option value="5010">5010 (HIPAA)</option>
+                                <option value="8010">8010</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div class="setting-group">
+                        <label for="validationLevel">Validation Level:</label>
+                        <select id="validationLevel">
+                            <option value="basic">Basic (Structure)</option>
+                            <option value="standard" selected>Standard (Rules)</option>
+                            <option value="strict">Strict (All Constraints)</option>
+                        </select>
+                    </div>
+                    <div class="setting-group">
+                        <label>
+                            <input type="checkbox" id="checkMandatory" checked>
+                            Check mandatory segments
+                        </label>
+                    </div>
+                    <div class="setting-group">
+                        <label>
+                            <input type="checkbox" id="checkCounts" checked>
+                            Validate segment counts
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="editor-container">
+            <div class="editor-panel">
+                <div class="panel-header">
+                    <h3 id="sourceTitle">EDIFACT Input</h3>
+                    <div class="format-info">
+                        <span id="sourceInfo" class="info-badge">UN/EDIFACT</span>
+                    </div>
+                </div>
+                <textarea id="sourceEditor" placeholder="Paste your EDI message here..."></textarea>
+                <div class="editor-footer">
+                    <span id="sourceStats" class="stats">Lines: 0 | Characters: 0</span>
+                </div>
+            </div>
+
+            <div class="editor-panel">
+                <div class="panel-header">
+                    <h3 id="targetTitle">ANSI X12 Output</h3>
+                    <div class="format-info">
+                        <span id="targetInfo" class="info-badge">ANSI X12</span>
+                    </div>
+                </div>
+                <textarea id="targetEditor" readonly placeholder="Converted message will appear here..."></textarea>
+                <div class="editor-footer">
+                    <span id="targetStats" class="stats">Lines: 0 | Characters: 0</span>
+                    <button id="copyBtn" class="btn btn-small">📋 Copy</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="validation-results" id="validationResults" style="display: none;">
+            <h3>✅ Validation Results</h3>
+            <div class="validation-summary">
+                <div class="summary-item">
+                    <span class="summary-label">Status:</span>
+                    <span id="validationStatus" class="status-badge">Ready</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">Errors:</span>
+                    <span id="errorCount" class="count-badge">0</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">Warnings:</span>
+                    <span id="warningCount" class="count-badge">0</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">Version:</span>
+                    <span id="detectedVersion" class="version-badge">-</span>
+                </div>
+            </div>
+            <div class="validation-details">
+                <div class="details-header">
+                    <h4>📋 Detailed Report</h4>
+                    <button id="exportReportBtn" class="btn btn-small">📄 Export Report</button>
+                </div>
+                <div id="validationReport" class="validation-report">
+                    <p>Run validation to see detailed results...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="mapper-interface" id="mapperInterface" style="display: none;">
+            <div class="mapper-header">
+                <h3>🗺️ EDI Field Mapper</h3>
+                <div class="mapper-controls">
+                    <select id="templateSelect" class="template-selector">
+                        <option value="">Select Template</option>
+                        <option value="invoice">📄 Invoice Template</option>
+                        <option value="order">📦 Purchase Order Template</option>
+                        <option value="shipping">🚚 Shipping Notice Template</option>
+                        <option value="custom">⚙️ Custom Mapping</option>
+                    </select>
+                    <button id="parseFieldsBtn" class="btn btn-secondary">🔍 Parse Fields</button>
+                    <button id="exportMappingBtn" class="btn btn-secondary">💾 Export Mapping</button>
+                </div>
+            </div>
+            
+            <div class="mapper-content">
+                <div class="mapper-panel">
+                    <div class="panel-header">
+                        <h4>📋 EDI Fields</h4>
+                        <span class="field-count" id="ediFieldCount">0 fields detected</span>
+                    </div>
+                    <div id="ediFieldsList" class="fields-list">
+                        <p class="placeholder-text">Parse EDI message to see available fields</p>
+                    </div>
+                </div>
+                
+                <div class="mapping-arrow">
+                    <div class="arrow-icon">→</div>
+                    <div class="mapping-info">Drag & Drop to Map</div>
+                </div>
+                
+                <div class="mapper-panel">
+                    <div class="panel-header">
+                        <h4>🏷️ Business Terms</h4>
+                        <span class="mapping-count" id="mappingCount">0 mappings</span>
+                    </div>
+                    <div id="businessTermsList" class="business-terms-list">
+                        <div class="business-term-group">
+                            <h5>📄 Document Information</h5>
+                            <div class="term-item" data-term="document_number">
+                                <span class="term-label">Document Number</span>
+                                <div class="drop-zone" data-business-term="document_number">Drop EDI field here</div>
+                            </div>
+                            <div class="term-item" data-term="document_date">
+                                <span class="term-label">Document Date</span>
+                                <div class="drop-zone" data-business-term="document_date">Drop EDI field here</div>
+                            </div>
+                            <div class="term-item" data-term="document_type">
+                                <span class="term-label">Document Type</span>
+                                <div class="drop-zone" data-business-term="document_type">Drop EDI field here</div>
+                            </div>
+                        </div>
+                        
+                        <div class="business-term-group">
+                            <h5>🏢 Party Information</h5>
+                            <div class="term-item" data-term="buyer_name">
+                                <span class="term-label">Buyer Name</span>
+                                <div class="drop-zone" data-business-term="buyer_name">Drop EDI field here</div>
+                            </div>
+                            <div class="term-item" data-term="seller_name">
+                                <span class="term-label">Seller Name</span>
+                                <div class="drop-zone" data-business-term="seller_name">Drop EDI field here</div>
+                            </div>
+                            <div class="term-item" data-term="buyer_address">
+                                <span class="term-label">Buyer Address</span>
+                                <div class="drop-zone" data-business-term="buyer_address">Drop EDI field here</div>
+                            </div>
+                        </div>
+                        
+                        <div class="business-term-group">
+                            <h5>💰 Financial Information</h5>
+                            <div class="term-item" data-term="total_amount">
+                                <span class="term-label">Total Amount</span>
+                                <div class="drop-zone" data-business-term="total_amount">Drop EDI field here</div>
+                            </div>
+                            <div class="term-item" data-term="currency">
+                                <span class="term-label">Currency</span>
+                                <div class="drop-zone" data-business-term="currency">Drop EDI field here</div>
+                            </div>
+                            <div class="term-item" data-term="tax_amount">
+                                <span class="term-label">Tax Amount</span>
+                                <div class="drop-zone" data-business-term="tax_amount">Drop EDI field here</div>
+                            </div>
+                        </div>
+                        
+                        <div class="business-term-group">
+                            <h5>📦 Line Items</h5>
+                            <div class="term-item" data-term="line_number">
+                                <span class="term-label">Line Number</span>
+                                <div class="drop-zone" data-business-term="line_number">Drop EDI field here</div>
+                            </div>
+                            <div class="term-item" data-term="product_code">
+                                <span class="term-label">Product Code</span>
+                                <div class="drop-zone" data-business-term="product_code">Drop EDI field here</div>
+                            </div>
+                            <div class="term-item" data-term="quantity">
+                                <span class="term-label">Quantity</span>
+                                <div class="drop-zone" data-business-term="quantity">Drop EDI field here</div>
+                            </div>
+                            <div class="term-item" data-term="unit_price">
+                                <span class="term-label">Unit Price</span>
+                                <div class="drop-zone" data-business-term="unit_price">Drop EDI field here</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mapping-results" id="mappingResults">
+                <div class="results-header">
+                    <h4>📊 Mapping Results</h4>
+                    <div class="export-options">
+                        <button id="exportCsvBtn" class="btn btn-small">📄 Export CSV</button>
+                        <button id="exportJsonBtn" class="btn btn-small">📄 Export JSON</button>
+                        <button id="exportXmlBtn" class="btn btn-small">📄 Export XML</button>
+                        <button id="clearMappingBtn" class="btn btn-small btn-secondary">🗑️ Clear Mapping</button>
+                    </div>
+                </div>
+                <div id="mappingPreview" class="mapping-preview">
+                    <p class="placeholder-text">Create field mappings to see preview</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="comparison-section">
+            <h3>📊 Format Comparison</h3>
+            <div class="comparison-grid">
+                <div class="comparison-item">
+                    <h4 id="comparisonTitle1">EDIFACT Features</h4>
+                    <ul id="comparisonList1">
+                        <li>Segment terminator: ' (apostrophe)</li>
+                        <li>Element separator: + (plus)</li>
+                        <li>Component separator: : (colon)</li>
+                        <li>Release character: ? (question mark)</li>
+                        <li>Decimal notation: , (comma)</li>
+                    </ul>
+                </div>
+                <div class="comparison-item">
+                    <h4 id="comparisonTitle2">ANSI X12 Features</h4>
+                    <ul id="comparisonList2">
+                        <li>Segment terminator: ~ (tilde)</li>
+                        <li>Element separator: * (asterisk)</li>
+                        <li>Component separator: > (greater than)</li>
+                        <li>Release character: \ (backslash)</li>
+                        <li>Decimal notation: . (period)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="analysis-section">
+            <h3>🔍 Message Analysis</h3>
+            <div class="analysis-grid">
+                <div class="analysis-item">
+                    <h4>Structure</h4>
+                    <div id="structureAnalysis" class="analysis-content">
+                        <p>Paste a message to see structural analysis</p>
+                    </div>
+                </div>
+                <div class="analysis-item">
+                    <h4>Segments</h4>
+                    <div id="segmentAnalysis" class="analysis-content">
+                        <p>Segment breakdown will appear here</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="help-section">
+            <details>
+                <summary>📚 Help & Examples</summary>
+                <div class="help-content">
+                    <h4>How to use:</h4>
+                    <ol>
+                        <li>Select conversion type:
+                            <ul>
+                                <li><strong>EDIFACT → X12:</strong> Convert EDIFACT to ANSI X12 format</li>
+                                <li><strong>X12 → EDIFACT:</strong> Convert ANSI X12 to EDIFACT format</li>
+                                <li><strong>EDI → JSON:</strong> Convert any EDI message to JSON format</li>
+                                <li><strong>EDI → XML:</strong> Convert any EDI message to XML format</li>
+                                <li><strong>🔍 Validate EDI:</strong> Validate EDI messages against standards and rules</li>
+                            </ul>
+                        </li>
+                        <li>Paste your EDI message in the input panel</li>
+                        <li>Click "Convert" to see the result in the output panel</li>
+                        <li>For JSON/XML conversions, use "Download" to save the file</li>
+                        <li>For validation, configure settings and view detailed error reports</li>
+                        <li>Use "Load Sample" to choose from comprehensive example messages</li>
+                    </ol>
+                    
+                    <h4>Available Sample Categories:</h4>
+                    <div class="sample-messages">
+                        <div class="sample">
+                            <h5>🔄 EDIFACT → X12 Conversion Samples</h5>
+                            <ul>
+                                <li><strong>INVOIC D.03B:</strong> Complete commercial invoice with line items</li>
+                                <li><strong>ORDERS D.96A:</strong> Purchase order with delivery schedules</li>
+                                <li><strong>DESADV D.01B:</strong> Despatch advice with packaging details</li>
+                                <li><strong>REMADV D.07A:</strong> Payment remittance advice</li>
+                            </ul>
+                        </div>
+                        <div class="sample">
+                            <h5>🔄 X12 → EDIFACT Conversion Samples</h5>
+                            <ul>
+                                <li><strong>810 4010:</strong> Standard commercial invoice</li>
+                                <li><strong>850 4010:</strong> Purchase order with shipping details</li>
+                                <li><strong>856 5010:</strong> Advanced ship notice with hierarchical structure</li>
+                                <li><strong>820 5010:</strong> Electronic payment with remittance</li>
+                            </ul>
+                        </div>
+                        <div class="sample">
+                            <h5>📄 EDI → JSON Conversion Samples</h5>
+                            <ul>
+                                <li><strong>EDIFACT Invoice:</strong> Structured JSON with metadata</li>
+                                <li><strong>X12 Purchase Order:</strong> Hierarchical JSON structure</li>
+                                <li><strong>Complex ORDERS:</strong> Multi-line with delivery schedules</li>
+                            </ul>
+                        </div>
+                        <div class="sample">
+                            <h5>📄 EDI → XML Conversion Samples</h5>
+                            <ul>
+                                <li><strong>EDIFACT Invoice:</strong> Well-formed XML with proper nesting</li>
+                                <li><strong>X12 Ship Notice:</strong> Hierarchical XML structure</li>
+                                <li><strong>DESADV:</strong> Packaging details in XML format</li>
+                            </ul>
+                        </div>
+                        <div class="sample">
+                            <h5>🔍 EDI Validation Test Samples</h5>
+                            <ul>
+                                <li><strong>Valid Messages:</strong> Well-formed EDIFACT and X12 examples</li>
+                                <li><strong>Invalid Messages:</strong> Examples with common errors for testing</li>
+                                <li><strong>HIPAA 837P:</strong> Healthcare claim for compliance validation</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <h4>Sample Selection Features:</h4>
+                    <ul>
+                        <li><strong>Interactive Modal:</strong> Click "Load Sample" to see all available options</li>
+                        <li><strong>Detailed Descriptions:</strong> Each sample includes purpose and format information</li>
+                        <li><strong>Preview Text:</strong> See message beginning before loading</li>
+                        <li><strong>Format-Specific:</strong> Samples change based on selected conversion type</li>
+                        <li><strong>Real-World Examples:</strong> Production-ready message structures</li>
+                    </ul>
+                </div>
+            </details>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
